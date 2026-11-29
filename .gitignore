@@ -1,0 +1,12 @@
+# WorkBuddy 本地项目数据（工作日志、会话缓存等，不入库）
+.workbuddy/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# 日志、临时文件与系统垃圾文件
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

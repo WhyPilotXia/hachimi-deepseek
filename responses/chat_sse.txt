@@ -1,0 +1,120 @@
+data: {"id": "resp_021795953384435e04d4405dfa8354a322f6f89cfd01771d18299", "choices": [{"index": 0, "delta": {}}], "created": 1795953385, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "resp_021795953384435e04d4405dfa8354a322f6f89cfd01771d18299", "choices": [{"index": 0, "delta": {}}], "created": 1795953385, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"role": "assistant"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "Hello"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "!"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": " 👋 很高兴"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "见到"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "你。\n\n我是"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "你的"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "中文 AI"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": " 助手，可以帮你"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "做这些事"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "：\n\n- **写文档"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "**：生成"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": " Word（"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": ".docx）、PDF"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": " 或 HTML"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": " 文件"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "，比如"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "报告"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、合同"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "草案"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、简历"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、清单"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "\n- **做"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "页面**：小"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "工具页"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、展示"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "页、数据表格"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "页\n- **答疑"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "与写作"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "**：解释"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "概念、整理"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "思路、润"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "色文字、翻译"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、总结长"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "文\n- **代码"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "与数据处理**：写"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "脚本"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、分析"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "逻辑"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "、整理数据"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "\n\n有什么想"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "做的？直接说"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "需求就行，比如"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "「帮我写一份周"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "报模板"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "」「做一个待"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "办清单网页"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "」「解释"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "一下什么是"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "复"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "利"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {"content": "」。"}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "", "choices": [{"index": 0, "delta": {}}], "created": 0, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": null, "model": "deepseek-v4.1-flash-1017"}
+
+data: {"id": "resp_021795953384435e04d4405dfa8354a322f6f89cfd01771d18299", "choices": [{"index": 0, "finish_reason": "stop", "delta": {}}], "created": 1795953385, "object": "chat.completion.chunk", "system_fingerprint": "", "usage": {"prompt_tokens": 791, "prompt_tokens_details": {"cached_read_tokens": 0, "cached_tokens": 0}, "completion_tokens": 139, "completion_tokens_details": {}, "total_tokens": 930}, "model": "deepseek-v4.1-flash-1017"}
+
+data: [DONE]
+

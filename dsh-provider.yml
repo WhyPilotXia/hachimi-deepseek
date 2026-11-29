@@ -1,0 +1,25 @@
+# Hachimi DeepSeek provider 配置片段（供参考 / 手工合并到 ~/.dsh/settings.yaml）
+# 推荐用「接入dsh.ps1」通过 harness RPC 写入，避免手工改 YAML 破坏格式。
+# 该配置只新增 hachimi-deepseek 一条 provider，不影响其他 provider。
+
+llm-pi-ai:
+  providers:
+    hachimi-deepseek:
+      displayName: Hachimi DeepSeek
+      apiKeyEnv: HACHIMI_API_KEY
+      api: openai-completions
+      baseURL: http://127.0.0.1:15721/v1
+      streamIdleTimeoutMs: 600000
+      retryPolicy:
+        mode: normal
+        maxRetries: 3
+        backoff:
+          initialDelayMs: 500
+          maxDelayMs: 10000
+          jitterRatio: 0.1
+      models:
+        - id: deepseek-v4.1-flash-1017
+          name: DeepSeek V4.1 Flash (Hachimi)
+          contextWindow: 131072
+          maxTokens: 4096
+          input: [text]
