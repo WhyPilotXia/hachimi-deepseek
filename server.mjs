@@ -15,8 +15,10 @@
 //   要求模型以 JSON 输出调用意图，代理再解析成标准 OpenAI tool_calls 返回给 dsh。
 //   dsh 回传的 tool 结果 / assistant.tool_calls 历史会被拍平成文本继续喂给上游。
 //   dsh 的 system prompt 自带 <｜DSML｜｜...｜｜> 文本协议，会与 JSON 规则冲突，
-//   因此注入前先剥离 DSML 段落并压缩上下文；另外提供 DSML 兜底解析 + 一次严格重试。
-//   GET /debug/last-request 可查看最近一次桥接的输出来源（json/dsml/retry/text）。
+//   因此注入前先剥离 DSML 段落并压缩上下文；另外提供 DSML 兜底解析 + 回显式重试。
+//   解析层做容错：工具名拼写漂移自动纠正、tool_calls 对象/数组都接受、
+//   带噪 JSON 与截断 JSON 尽量修复；解析彻底失败时不再把原始 JSON 显示给用户。
+//   GET /debug/last-request 查看最近一次桥接诊断；POST /debug/parse 可离线验证解析。
 //
 // 启动：node server.mjs [--port 15721]
 
@@ -31,6 +33,8 @@ const portArg = process.argv.indexOf('--port');
 const cliPort = portArg !== -1 ? Number(process.argv[portArg + 1]) : null;
 const PORT = Number(cliPort || process.env.PORT || 15721);
 const TOOL_BRIDGE = process.env.DSH_TOOL_BRIDGE !== '0';
+// 上游偶发长时间挂起，超过这个时间直接放弃并重试，避免 dsh 界面卡死
+const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 90000);
 const UA = process.env.UA ||
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0';
 
@@ -227,14 +231,19 @@ function toolSpecText(tools, strict = false) {
     return `- ${f.name}(${params}): ${(f.description || '').slice(0, 240)}`;
   }).join('\n');
 
-  const firstName = (tools[0] && tools[0].function && tools[0].function.name) || 'tool';
+  const names = tools.map((t) => t.function && t.function.name).filter(Boolean);
+  // 把执行类工具排在前面，减少模型在长列表里挑错名字
+  const shellName = names.find((n) => /^(pwsh|powershell|shell|bash|terminal|exec)$/i.test(n)) || names[0] || 'tool';
   const rules = [
     '[可用工具 / TOOL SPEC]',
     lines,
+    `[合法工具名（name 字段只能原样复制其中一项，逐字一致，不得改写或多写/漏写字母）] ${JSON.stringify(names)}`,
     '[输出规则 / 必须严格遵守，优先级高于上下文里其它格式说明]',
     '需要执行操作时，整个回复只能是如下一个 JSON 对象，禁止解释、计划文字、Markdown 代码块：',
     '{"tool_calls":[{"name":"工具名","arguments":{"参数名":"参数值"}}]}',
-    `示例：{"tool_calls":[{"name":"${firstName}","arguments":{"command":"cd C:\\\\work; git status --short"}}]}`,
+    `示例：{"tool_calls":[{"name":"${shellName}","arguments":{"command":"cd C:\\\\work; git status --short"}}]}`,
+    'tool_calls 的值必须是数组 [ ... ]，不能是单个对象；必须是能被 JSON.parse 解析的合法 JSON。',
+    `执行终端命令请用 ${shellName}（请照抄上面的拼写）。`,
     '严禁输出 <｜DSML｜｜...>、<invoke> 或任何标签 / XML 式工具调用；即使别处出现其它格式说明，也一律以本规则为准。',
     '命令参数可以是多行字符串，引号按 JSON 规则转义；Windows 路径里的反斜杠 \\ 必须原样保留。',
     '按任务语义选最匹配的工具名；只有确实需要向用户提问时才用询问类工具。',
@@ -254,7 +263,8 @@ function asText(content) {
 
 // 把 dsh 的 OpenAI 消息（含 tool_calls / role:tool）拍平成上游能理解的文本消息。
 // 同时压缩上下文：过长的历史与工具结果会稀释末尾的输出规则。
-function flattenMessages(messages, tools, strict = false) {
+function flattenMessages(messages, tools, repair = null) {
+  const strict = !!repair;
   const src = Array.isArray(messages) ? messages : [];
   const MAX_HISTORY = 24;
   const trimmed = src.length > MAX_HISTORY
@@ -291,13 +301,29 @@ function flattenMessages(messages, tools, strict = false) {
   const lastUser = out.map((m, i) => (m.role === 'user' ? i : -1)).filter((i) => i >= 0).pop();
   if (lastUser === undefined) out.push({ role: 'user', content: spec });
   else out[lastUser].content += `\n\n${spec}`;
+  if (repair) {
+    // 把出错的原文回显给模型，比单纯降温更容易让它改对
+    const bad = String(repair.badOutput || '').slice(0, 400);
+    const hint = [
+      '',
+      '[上一次回复被判定为无效 / YOUR LAST REPLY WAS REJECTED]',
+      bad,
+      '[纠正要求]',
+      `请重新只输出一个合法 JSON 对象，结构为 {"tool_calls":[{"name":"合法工具名","arguments":{...}}]}。`,
+      'name 必须逐字等于上面「合法工具名」列表中的某一项；tool_calls 必须是数组。',
+      '不要输出任何解释、思考过程、标签或 Markdown。',
+    ].join('\n');
+    const last = out.map((m, i) => (m.role === 'user' ? i : -1)).filter((i) => i >= 0).pop();
+    out[last].content += hint;
+  }
   return out;
 }
 
-function buildUpstreamPayload(client, strict = false) {
+function buildUpstreamPayload(client, repair = null) {
+  const strict = !!repair;
   const base = {
     model: client.model || 'deepseek-v4.1-flash-1017',
-    messages: flattenMessages(client.messages, client.tools, strict),
+    messages: flattenMessages(client.messages, client.tools, repair),
     stream: true,
     // 关键：关掉上游自带三件套，避免和 dsh 的工具集打架
     tools: false,
@@ -329,32 +355,206 @@ function normalizeArgs(args) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// 容错解析：模型输出工具调用时常见的三种偏差
+//   1. 工具名拼写漂移：pwsh -> pwwsh / ppwsh / pwshh
+//   2. tool_calls 写成单个对象而不是数组，或外层套了别的键
+//   3. JSON 前后带解释文字、Markdown 围栏、尾逗号，甚至被 max_tokens 截断
+// 任何一处严格校验都会让整轮调用降级成纯文本（dsh 直接把 JSON 显示给用户），
+// 因此这里一律先归一化再匹配。
+// ---------------------------------------------------------------------------
+
+function nameKey(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function squashRepeats(s) {
+  return s.replace(/(.)\1+/g, '$1');
+}
+
+function editDistance(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(
+        prev[j] + 1,
+        cur[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+function resolveToolName(raw, knownNames) {
+  if (!raw) return null;
+  const exact = knownNames.find((n) => n === raw);
+  if (exact) return exact;
+  const key = nameKey(raw);
+  for (const n of knownNames) if (nameKey(n) === key) return n;
+  // 连续重复字母折叠：pwwsh / ppwsh -> pwsh
+  for (const n of knownNames) if (squashRepeats(nameKey(n)) === squashRepeats(key)) return n;
+  let best = null;
+  let bestD = Infinity;
+  for (const n of knownNames) {
+    const nk = nameKey(n);
+    const d = editDistance(key, nk);
+    const tol = Math.max(1, Math.floor(nk.length * 0.3));
+    if (d <= tol && d < bestD) { best = n; bestD = d; }
+  }
+  return best;
+}
+
+function shellToolName(known) {
+  return known.find((n) => /^(pwsh|powershell|shell|bash|terminal|exec|command_runner|run_command)$/i.test(n)) || null;
+}
+
 function toOpenAiToolCalls(calls, clientTools) {
-  const known = new Set(clientTools.map((t) => t.function && t.function.name).filter(Boolean));
-  const valid = calls.filter((c) => c && c.name && known.has(c.name));
+  const known = clientTools.map((t) => t.function && t.function.name).filter(Boolean);
+  const shell = shellToolName(known);
+  const valid = [];
+  for (const c of calls) {
+    if (!c || !c.name) continue;
+    let resolved = resolveToolName(c.name, known);
+    if (!resolved) {
+      log(`工具名无法匹配，已跳过: ${c.name}`);
+      continue;
+    }
+    if (resolved !== c.name) log(`工具名纠正: ${c.name} -> ${resolved}`);
+    const args = normalizeArgs(c.arguments || {});
+    // 模型偶尔选错工具：带 command/script 参数却点了询问类工具
+    if (shell && resolved !== shell && (typeof args.command === 'string' || typeof args.script === 'string')) {
+      log(`工具语义纠正: ${resolved} -> ${shell}（参数含 command/script）`);
+      resolved = shell;
+    }
+    valid.push({ name: resolved, arguments: args });
+  }
   if (!valid.length) return null;
   return valid.map((c) => ({
     id: `call_${randomUUID().replace(/-/g, '').slice(0, 24)}`,
     type: 'function',
     function: {
       name: c.name,
-      arguments: JSON.stringify(normalizeArgs(c.arguments || {})),
+      arguments: JSON.stringify(c.arguments),
     },
   }));
 }
 
+// 把任意形态的 tool_calls 结构归一化成 [{name, arguments}]
+function coerceCalls(value) {
+  if (!value || typeof value !== 'object') return null;
+  let raw = value.tool_calls ?? value.toolCalls ?? value.calls ?? value.tools;
+  // 模型只输出了单个调用对象，没有 tool_calls 外壳
+  if (raw == null && (value.name || value.function || value.tool)) raw = value;
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) raw = [raw];
+  const calls = [];
+  for (const c of raw) {
+    if (!c || typeof c !== 'object') continue;
+    const f = (c.function && typeof c.function === 'object') ? c.function : c;
+    const name = f.name || c.name || c.tool;
+    let args = f.arguments ?? c.arguments ?? c.parameters ?? c.args ?? c.params;
+    if (typeof args === 'string') {
+      const t = args.trim();
+      try {
+        const p = JSON.parse(t);
+        args = (p && typeof p === 'object' && !Array.isArray(p)) ? p : { command: t };
+      } catch { args = { command: t }; }
+    }
+    if (!args || typeof args !== 'object' || Array.isArray(args)) args = {};
+    // 整包参数被塞进名为 arguments / parameters 的单个字段时展开
+    if (Object.keys(args).length === 1) {
+      const only = args.arguments ?? args.parameters;
+      if (typeof only === 'string') {
+        try {
+          const p = JSON.parse(only);
+          if (p && typeof p === 'object' && !Array.isArray(p)) args = p;
+        } catch { /* 保持原样 */ }
+      } else if (only && typeof only === 'object') {
+        args = only;
+      }
+    }
+    if (name) calls.push({ name, arguments: args });
+  }
+  return calls.length ? calls : null;
+}
+
+// 从带噪文本里找出可解析的 JSON 对象（引号感知的括号配平 + 截断补齐）
+function jsonCandidates(s) {
+  const cleaned = s.replace(/```(?:json)?/gi, '').trim();
+  const out = [cleaned];
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  let start = -1;
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === '}' && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) { out.push(cleaned.slice(start, i + 1)); start = -1; }
+    }
+  }
+  const first = cleaned.indexOf('{');
+  if (first >= 0) {
+    const tail = cleaned.slice(first);
+    // 按未闭合的括号栈推算补齐串，适配任意位置的 max_tokens 截断
+    const stack = [];
+    let q = false;
+    let e = false;
+    for (const ch of tail) {
+      if (q) {
+        if (e) e = false;
+        else if (ch === '\\') e = true;
+        else if (ch === '"') q = false;
+      } else if (ch === '"') q = true;
+      else if (ch === '{' || ch === '[') stack.push(ch);
+      else if ((ch === '}' || ch === ']') && stack.length) stack.pop();
+    }
+    let suffix = q ? '"' : '';
+    for (let i = stack.length - 1; i >= 0; i--) suffix += stack[i] === '{' ? '}' : ']';
+    if (suffix) out.push(tail + suffix);
+    for (const extra of ['}', '}]}', '"}]}', '"}}', '}}]}']) out.push(tail + extra);
+  }
+  return out;
+}
+
+function looseParseJson(s) {
+  for (const c of jsonCandidates(s)) {
+    const variants = [c, c.replace(/,\s*([}\]])/g, '$1')];
+    for (const v of variants) {
+      try {
+        const p = JSON.parse(v);
+        if (p && typeof p === 'object') return p;
+      } catch { /* 试下一个候选 */ }
+    }
+  }
+  return null;
+}
+
 function extractToolCalls(content, clientTools) {
-  if (!content || content.indexOf('tool_calls') === -1) return null;
-  let s = content.trim();
-  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fence) s = fence[1].trim();
-  const start = s.indexOf('{');
-  const end = s.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  let parsed;
-  try { parsed = JSON.parse(s.slice(start, end + 1)); } catch { return null; }
-  if (!parsed || !Array.isArray(parsed.tool_calls) || !parsed.tool_calls.length) return null;
-  return toOpenAiToolCalls(parsed.tool_calls, clientTools);
+  if (!content || typeof content !== 'string') return null;
+  const s = content.trim();
+  if (!/tool_calls|toolCalls|"name"\s*:|\bname\s*=/i.test(s)) return null;
+  const parsed = looseParseJson(s);
+  if (!parsed) return null;
+  const calls = coerceCalls(parsed);
+  if (!calls) return null;
+  return toOpenAiToolCalls(calls, clientTools);
 }
 
 // 兜底：模型偶尔仍按 dsh 的 DSML 文本协议输出（复杂任务/长上下文时）。
@@ -398,7 +598,13 @@ function extractDsmlCalls(content, clientTools) {
 // 明显是「想调用工具但格式坏了」时才触发重试，普通聊天不额外请求上游
 function needsRetry(content) {
   if (!content || !content.trim()) return true;
-  return /DSML|invoke\s+name|<\s*\/?\s*[｜|]|```|tool_calls/i.test(content);
+  return /DSML|invoke\s+name|<\s*\/?\s*[｜|]|```|tool_calls|toolCalls/i.test(content);
+}
+
+// 解析彻底失败时不要把原始 JSON / DSML 乱码直接显示给用户
+function looksLikeToolOutput(content) {
+  if (!content || !content.trim()) return false;
+  return /tool_calls|toolCalls|DSML|invoke\s+name|\{\s*"name"\s*:/i.test(content);
 }
 
 function chunk(meta, delta, finishReason = null, usage = null) {
@@ -468,15 +674,22 @@ function fetchChat(payload) {
     method: 'POST',
     headers: UPSTREAM_HEADERS,
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(10 * 60 * 1000),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 }
 
-// 上游偶发返回非 SSE（限流 / 网关抖动），自动重试一次，避免整轮对话直接失败
+// 上游偶发返回非 SSE（限流 / 网关抖动）或长时间挂起，自动重试，避免整轮对话直接失败
 async function fetchWithRetry(payload, attempts = 2) {
   let detail = '未知错误';
   for (let i = 0; i < attempts; i++) {
-    const resp = await fetchChat(payload);
+    let resp;
+    try {
+      resp = await fetchChat(payload);
+    } catch (err) {
+      detail = `上游连接失败: ${err.message}`;
+      log(`上游第 ${i + 1} 次请求超时/失败: ${detail}`);
+      continue;
+    }
     const ct = resp.headers.get('content-type') || '';
     if (resp.ok && ct.includes('text/event-stream')) return resp;
     const text = await resp.text();
@@ -533,28 +746,30 @@ async function handleChat(req, res) {
     }
     let full = assembleCompletion(collected.objs, collected.meta);
     let msg = full.choices[0].message;
-    let calls = extractToolCalls(msg.content, client.tools);
-    let source = calls ? 'json' : null;
-    if (!calls) {
-      // 模型按 DSML 文本协议输出时，直接解析成 tool_calls，不让命令被当普通文本丢弃
-      const dsml = extractDsmlCalls(msg.content, client.tools);
-      if (dsml) { calls = dsml; source = 'dsml'; }
-    }
-    let retried = false;
-    if (!calls && needsRetry(msg.content)) {
-      retried = true;
-      log('桥接输出格式无效，追加严格提示并降温重试一次');
+    const parseCalls = (content) => {
+      const json = extractToolCalls(content, client.tools);
+      if (json) return { calls: json, source: 'json' };
+      const dsml = extractDsmlCalls(content, client.tools);
+      if (dsml) return { calls: dsml, source: 'dsml' };
+      return null;
+    };
+    let parsed = parseCalls(msg.content);
+    let calls = parsed ? parsed.calls : null;
+    let source = parsed ? parsed.source : null;
+    let retried = 0;
+    const MAX_REPAIR = 2;
+    // 回显上一次的错误输出，比单纯降温更容易让模型改成正确格式
+    while (!calls && needsRetry(msg.content) && retried < MAX_REPAIR) {
+      retried++;
+      const badOutput = msg.content || '(空输出)';
+      log(`桥接输出无效(第 ${retried} 次)，回显错误并降温重试`);
       try {
-        const r2 = await fetchChat(buildUpstreamPayload(client, true));
-        const ct2 = r2.headers.get('content-type') || '';
-        if (r2.ok && ct2.includes('text/event-stream')) {
-          const c2 = await collectChunks(r2.body);
-          full = assembleCompletion(c2.objs, c2.meta);
-          msg = full.choices[0].message;
-          calls = extractToolCalls(msg.content, client.tools);
-          if (!calls) calls = extractDsmlCalls(msg.content, client.tools);
-          if (calls) source = 'retry';
-        }
+        const r2 = await fetchWithRetry(buildUpstreamPayload(client, { badOutput }), 2);
+        const c2 = await collectChunks(r2.body);
+        full = assembleCompletion(c2.objs, c2.meta);
+        msg = full.choices[0].message;
+        parsed = parseCalls(msg.content);
+        if (parsed) { calls = parsed.calls; source = parsed.source; }
       } catch (err) {
         log('桥接重试失败:', err.message);
       }
@@ -572,18 +787,25 @@ async function handleChat(req, res) {
       historyMsgs: (client.messages || []).length,
       source: source || 'text',
       retried,
+      unresolved: !calls,
       finishReason: full.choices[0].finish_reason,
       outputHead: (msg.content || '').slice(0, 300),
     };
-    log(`桥接模式: tools=${client.tools.length} -> ${calls ? `tool_calls(${calls.length}, ${source})` : '普通文本'}${retried ? ' [已重试]' : ''}`);
+    log(`桥接模式: tools=${client.tools.length} -> ${calls ? `tool_calls(${calls.length}, ${source})` : '普通文本'}${retried ? ` [重试 ${retried} 次]` : ''}`);
 
     if (calls) {
       if (wantStream) writeBridgeStream(res, meta, calls, msg.reasoning_content || '');
       else sendJson(res, 200, bridgeCompletion(meta, calls, msg.reasoning_content || ''));
-    } else if (wantStream) {
-      writeTextStream(res, meta, msg.content || '', msg.reasoning_content || '');
     } else {
-      sendJson(res, 200, full);
+      // 兜底：绝不把半截 JSON / DSML 标记当正常回复显示
+      const display = looksLikeToolOutput(msg.content)
+        ? '[适配器] 模型返回的工具调用无法解析，本次操作未执行。请重试，或简化指令后新开会话。'
+        : (msg.content || '');
+      if (wantStream) writeTextStream(res, meta, display, msg.reasoning_content || '');
+      else {
+        full.choices[0].message.content = display;
+        sendJson(res, 200, full);
+      }
     }
     return;
   }
@@ -638,6 +860,20 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/debug/last-request' && req.method === 'GET') {
       sendJson(res, 200, { toolBridge: TOOL_BRIDGE, lastRequest, lastBridge });
+      return;
+    }
+    // 直接喂一段模型原始输出，验证解析层能否还原成 tool_calls
+    if (url.pathname === '/debug/parse' && req.method === 'POST') {
+      let body;
+      try { body = JSON.parse(await readBody(req)); }
+      catch { sendJson(res, 400, { error: { message: 'invalid JSON body' } }); return; }
+      const names = (Array.isArray(body.toolNames) && body.toolNames.length)
+        ? body.toolNames
+        : (lastRequest && lastRequest.toolNames) || [];
+      const tools = names.map((n) => ({ type: 'function', function: { name: n } }));
+      const content = String(body.content || '');
+      const calls = extractToolCalls(content, tools) || extractDsmlCalls(content, tools);
+      sendJson(res, 200, { ok: !!calls, calls, toolNames: names });
       return;
     }
     if (url.pathname === '/v1/models' && req.method === 'GET') {
