@@ -53,6 +53,11 @@ let modelsCacheAt = 0;
 let lastRequest = null;
 // 记录最近一次桥接的输出来源与重试情况（正文只留头部片段）
 let lastBridge = null;
+// /debug/parse 在没有历史请求时用的兜底工具名（与 dsh 常用工具一致）
+const DEFAULT_TOOL_NAMES = [
+  'ask_user_question', 'edit', 'glob', 'grep', 'pwsh', 'read', 'read_image',
+  'send_message', 'skill', 'subagent', 'todo_write', 'web_search', 'workflow', 'write',
+];
 
 function log(...args) {
   console.log(`[${new Date().toISOString()}]`, ...args);
@@ -869,7 +874,8 @@ const server = http.createServer(async (req, res) => {
       catch { sendJson(res, 400, { error: { message: 'invalid JSON body' } }); return; }
       const names = (Array.isArray(body.toolNames) && body.toolNames.length)
         ? body.toolNames
-        : (lastRequest && lastRequest.toolNames) || [];
+        : ((lastRequest && lastRequest.toolNames && lastRequest.toolNames.length)
+          ? lastRequest.toolNames : DEFAULT_TOOL_NAMES);
       const tools = names.map((n) => ({ type: 'function', function: { name: n } }));
       const content = String(body.content || '');
       const calls = extractToolCalls(content, tools) || extractDsmlCalls(content, tools);
